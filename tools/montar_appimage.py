@@ -239,6 +239,10 @@ def assemble(app: Path, version: str) -> None:
     manifest["start"] = {"program": [image], "args": ["--data-dir", "{install}", "{game}"]}
     manifest["prepare"]["program"] = [image]
     manifest["prepare"]["args"] = ["--prepare", "--rom", "{game}", "--saida", "{install}"]
+    # "looks" in the repository manifest declares Direct3D 11, which the Windows
+    # build pins on purpose. On Linux SDL picks the backend at run time, so the
+    # declaration would be false; without it the launcher works it out itself.
+    manifest.pop("looks", None)
     (app / "recomplauncher.json").write_text(json.dumps(manifest, indent=2) + "\n")
     copy(Path("/usr/bin/python3.11"), app / "usr/bin/python3")
     shutil.copytree("/usr/lib/python3.11", app / "usr/lib/python3.11",

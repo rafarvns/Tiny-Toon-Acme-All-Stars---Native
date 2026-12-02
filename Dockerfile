@@ -18,10 +18,17 @@
 # Build the image:   docker build -t tinytoon-build .
 # Use it:            ./build-docker.sh          (does both steps for you)
 
-FROM debian:bookworm-slim AS build
-
+# Declared before the first FROM and redeclared in every stage that uses them.
+# An ARG declared inside a stage is only inherited by a later `FROM <stage>`
+# under BuildKit; with the classic builder it arrives empty there, and the
+# download below fails with a 404 that says nothing about the real cause.
 ARG SDL_VER=3.4.14
 ARG SDL_SRC_SHA=30d4aa2b3037718142b32dffd4e72f917ebb6cc5227150e7bb9c45efb2153aeb
+
+FROM debian:bookworm-slim AS build
+
+ARG SDL_VER
+ARG SDL_SRC_SHA
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -85,6 +92,8 @@ WORKDIR /work
 
 # Packaging tools are not needed for the ordinary native and Windows builds.
 FROM build AS appimage
+ARG SDL_VER
+ARG SDL_SRC_SHA
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tcc file desktop-file-utils squashfs-tools binutils \
  && printf '%s\n' \

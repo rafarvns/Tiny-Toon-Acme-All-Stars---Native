@@ -1,6 +1,22 @@
 #!/usr/bin/env bash
-# Build with Docker: linux, windows, windows --release, or linux --appimage.
-# Ordinary builds require a ROM path; the AppImage never includes a ROM.
+#
+# One command, nothing installed on your machine but Docker.
+#
+#   ./build-docker.sh                    Linux binary  -> build/tinytoon
+#   ./build-docker.sh windows            Windows .exe  -> build/win/tinytoon.exe
+#   ./build-docker.sh windows --release  single file, no console, with icon
+#   ./build-docker.sh linux  path/to/rom.bin
+#   ./build-docker.sh linux --appimage [--version vX.Y.Z]
+#                                        ROM-free AppImage -> build/release/
+#
+# The image is built the first time and reused afterwards. That first build
+# compiles SDL3 from source for both targets and takes roughly ten minutes;
+# every run after it takes seconds.
+#
+# Ordinary builds need your ROM: it is mounted read-only and never enters the
+# image. The AppImage is the opposite case — it is built WITHOUT a ROM and
+# contains none of the game; the player's own ROM is used on their machine.
+#
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,6 +72,10 @@ ROM="${ROM:-rom.bin}"
 # Always ask Docker to build: its cache is cheap and notices Dockerfile changes.
 docker build --target build -t tinytoon-build .
 ROM_ABS="$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM")"
+# The ROM goes in read-only and under a fixed name, so nothing in the build can
+# modify it and the path inside the container never depends on where you keep it.
+# --user keeps the produced files owned by you. Without it every artifact comes
+# out owned by root and the next build cannot overwrite them.
 docker run --rm -v "$RAIZ:/work" "${GIT_MOUNT[@]}" -v "$ROM_ABS:/rom.bin:ro" \
     --user "$(id -u):$(id -g)" -e HOME=/tmp tinytoon-build \
     bash -c '
@@ -71,4 +91,6 @@ docker run --rm -v "$RAIZ:/work" "${GIT_MOUNT[@]}" -v "$ROM_ABS:/rom.bin:ro" \
         fi
         if [ "$2" = 1 ]; then ./build.sh /rom.bin --release; else ./build.sh /rom.bin; fi
     ' _ "$ALVO" "$RELEASE"
+echo
 echo '== done'
+ls -l build/tinytoon build/win/tinytoon.exe 2>/dev/null || true
